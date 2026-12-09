@@ -1709,7 +1709,15 @@ async function writeGame(row,id){
 }
 function unpackGame(g){
  const meta=g.teams?.[0]?.matchMeta;
- const game=meta?{...g,friendly:meta.friendly,match_notes:meta.notes}:g;return game.friendly?{...game,motm:null}:game;
+ let game=meta?{...g,friendly:meta.friendly,match_notes:meta.notes}:g;
+ if(game.teams?.length===2){
+  const [first,second]=game.teams.map(team=>nk(team.label||team.name));
+  if((first==="team ab"&&second==="team cg")||(first==="team cg"&&second==="team ab")){
+   const labels={"team ab":"Ragu FC","team cg":"Athletic Mamabinh"};
+   game={...game,teams:game.teams.map((team,index)=>({...team,label:labels[index===0?first:second]}))};
+  }
+ }
+ return game.friendly?{...game,motm:null}:game;
 }
 /* ---------- data layer ---------- */
 function chk(r){if(r.error)throw{code:r.error.code||"error",message:r.error.message};return r}
