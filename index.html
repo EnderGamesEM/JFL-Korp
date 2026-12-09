@@ -2,6 +2,17 @@
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>New Korp FC League</title>
+<meta name="description" content="Match results, player stats, the record book, and JFL FC Manager Mode.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Ligue New Korp / New Korp League">
+<meta property="og:title" content="Ligue New Korp / New Korp League">
+<meta property="og:description" content="Match results, player stats, the record book, and JFL FC Manager Mode.">
+<meta property="og:url" content="https://jfl-korp.vercel.app/">
+<meta property="og:image" content="https://jfl-korp.vercel.app/share/crest/jfl">
+<meta property="og:image:alt" content="JFL league crest">
+<meta name="twitter:card" content="summary">
+<meta name="theme-color" content="#f0d542">
+<script>window.jflDynamicShares=location.protocol==="https:"||location.hostname==="127.0.0.1";</script>
 <style>
 :root{color-scheme:dark;--bg:#07070a;--card:#14110a;--card2:#1c170b;--tx:#f6f1e1;--mut:#a89a6b;--ac:#f2c230;--ac2:#b8860b;--ac3:#ffe08a;--bd:#3a2f10;--bad:#e5645a;--ok:#4cc38a}
 *,*:before,*:after{box-sizing:border-box}
@@ -1302,17 +1313,14 @@ function gameSlug(g){
  const sameDay=S.games.filter(x=>x.date===g.date).sort((a,b)=>(a.ts||0)-(b.ts||0)||String(a.id).localeCompare(String(b.id)));
  return g.date.replace(/-/g,"")+"Game"+(g.day_number||sameDay.findIndex(x=>x.id===g.id)+1);
 }
-const appRoot=new URL(location.href.split(/[?#]/)[0]);
+const appRoot=window.jflDynamicShares?new URL("/",location.href):new URL(location.href.split(/[?#]/)[0]);
 function matchLink(g,label=matchLabel(g),cls="match-link"){return '<a class="'+cls+'" data-match-link="'+esc(String(g.id))+'" href="'+esc(previewURL("match",String(g.id)))+'" title="'+esc(matchLabel(g))+'">'+esc(label)+'</a>'}
 function matchList(games){return '<ul>'+games.map(g=>'<li>'+matchLink(g)+'</li>').join("")+'</ul>'}
-function sharePath(g){
- return "#match/"+encodeURIComponent(String(g.id));
-}
 function shareControl(g){return shareButton("match",String(g.id),phrase("Copy match link","Copier le lien du match"))}
 function detailView(){
  const g=S.games.find(game=>String(game.id)===selectedGame||gameSlug(game)===selectedGame);
  if(!g)return '<p>'+(!loaded?t("loading"):phrase("Match unavailable.","Match introuvable."))+'</p>';
- selectedGame=String(g.id);const canonical=new URL(sharePath(g),appRoot);if(location.href!==canonical.href)history.replaceState({tab:"match"},"",canonical.href);
+ selectedGame=String(g.id);const canonical=new URL(previewURL("match",String(g.id)));if(location.href!==canonical.href)history.replaceState({tab:"match"},"",canonical.href);
  return '<header class="match-hero jfl-match-banner"'+matchBannerColors(g)+'><span class="badge">'+competitionLink(g.type,matchTypeLabel(g))+'</span><p>'+esc(fd(g.date))+'</p>'+
  '<h2 class="jfl-match-scoreline">'+matchHeaderTeam(g.teams[0],0)+'<strong>'+score(g,0)+' – '+score(g,1)+'</strong>'+matchHeaderTeam(g.teams[1],1)+'</h2>'+shareControl(g)+'</header>'+
  (g.motm?'<p>'+ic("star",16)+' '+t("motmline")+' · '+playerLink(g.motm)+'</p>':'')+
@@ -1385,15 +1393,22 @@ function recordsView(){
  (combined?" "+phrase("Each goal counts once. Expand a pair to see the breakdown by match type.","Chaque but compte une seule fois. Développe un duo pour voir le détail par type de match."):"")+'</p>'+list.slice(0,4).map(pairRow).join("")+(list.length>4?'<details class="record"><summary>'+phrase("All other partnerships","Tous les autres duos")+'</summary>'+list.slice(4).map(pairRow).join("")+'</details>':'')+(!list.length?t("none"):'')+'</section>'+ranked(phrase("Highest-scoring matches","Matchs les plus prolifiques"),scoring)+ranked(phrase("Largest winning margins","Plus grands écarts de victoire"),margins)+ranked(phrase("Biggest comebacks","Plus grandes remontées"),comebacks)+ranked(phrase("Biggest wins without conceding","Plus grandes victoires sans encaisser"),cleanWins)+'</div>';
 }
 let selectedGame="";
+const shareableTabs=new Set(["games","leaders","records","stats","news","jfl","manager","submit"]);
 function syncRoute(){
- const hash=location.hash.slice(1);
+ const route=window.jflDynamicShares?location.pathname.match(/^\/share\/(page|match|player|group|games)\/([^/]+)$/):null;
+ const fragment=location.hash.slice(1);
+ const hash=route?(route[1]==="page"?route[2]:route[1]+"/"+route[2]):fragment;
  if(hash.startsWith("group/")){selectedGroup=routePart(hash.slice(6));tab="group"}
  else if(hash.startsWith("games/")){matchType=routePart(hash.slice(6));if(!["scrimmage","vs"].includes(matchType))matchType="all";matchDate="";matchPlayerFilter="";matchLimit=6;tab="games"}
- else if(hash==="manager"){tab="manager";PSEL=null}
+ else if(shareableTabs.has(hash)){tab=hash;PSEL=null}
  else if(hash.startsWith("player/")){try{PSEL=decodeURIComponent(hash.slice(7))}catch{PSEL=hash.slice(7)}tab="players";profilePane="overview";profileSeason="";profilePage=0}
  else if(hash.startsWith("match/")){selectedGame=hash.slice(6);try{selectedGame=decodeURIComponent(selectedGame)}catch{}tab="match"}
  else if(location.pathname.includes("/matches/")){selectedGame=new URLSearchParams(location.search).get("game")||location.pathname.split("/").pop().replace(/\.html$/,"");tab="match"}
  else{const state=history.state||{};tab=state.tab||"home";PSEL=state.player||null}
+ if(window.jflDynamicShares&&fragment&&!route){
+  const page=shareableTabs.has(fragment)?["page",fragment]:fragment.match(/^(match|player|group|games)\/(.+)$/)?.slice(1);
+  if(page)history.replaceState(history.state,"",previewURL(page[0],routePart(page[1])));
+ }
 }
 document.addEventListener("toggle",event=>{
  const el=event.target;if(!el.isConnected||!el.matches("details[data-expanded-game]"))return;
@@ -1401,7 +1416,14 @@ document.addEventListener("toggle",event=>{
 },true);
 function rememberView(){
  const url=tab==="match"?"#match/"+encodeURIComponent(selectedGame):tab==="players"&&PSEL?"#player/"+encodeURIComponent(nk(PSEL)):tab==="group"?"#group/"+encodeURIComponent(selectedGroup):tab==="manager"?"#manager":appRoot.href;
- history.pushState({tab,player:PSEL},'',url);
+ let destination=url;
+ if(window.jflDynamicShares){
+  if(tab==="match")destination=previewURL("match",selectedGame);
+  else if(tab==="players"&&PSEL)destination=previewURL("player",nk(PSEL));
+  else if(tab==="group")destination=previewURL("group",selectedGroup);
+  else if(shareableTabs.has(tab))destination=previewURL("page",tab);
+ }
+ history.pushState({tab,player:PSEL},'',destination);
 }
 window.addEventListener("hashchange",()=>{syncRoute();render();window.scrollTo(0,0)});
 window.addEventListener("popstate",()=>{syncRoute();render()});
@@ -2331,10 +2353,10 @@ function bioEditor(name){
  '<label class="fld">'+phrase("Nationality","Nationalité")+'<select name="country"><option value="">'+phrase("Unspecified","Non précisée")+'</option>'+codes.map(c=>'<option value="'+c+'" '+(c===bio.country?'selected':'')+'>'+esc(nationalityNames.of(c))+'</option>').join("")+'</select></label><button class="btn">'+t("save")+'</button></div></form>';
 }
 function competitionLink(type,label=tyl(type)){
- return '<a class="competition-link" data-competition="'+esc(type)+'" href="'+esc(new URL("#games/"+encodeURIComponent(type),appRoot).href)+'">'+esc(label)+'</a>';
+ return '<a class="competition-link" data-competition="'+esc(type)+'" href="'+esc(previewURL("games",type))+'">'+esc(label)+'</a>';
 }
 function groupLink(group){
- return '<a class="group-link" data-group="'+esc(group.id)+'" href="'+esc(new URL("#group/"+encodeURIComponent(group.id),appRoot).href)+'">'+brandChip(group)+'</a>';
+ return '<a class="group-link" data-group="'+esc(group.id)+'" href="'+esc(previewURL("group",group.id))+'">'+brandChip(group)+'</a>';
 }
 let selectedGroup="";
 function groupPage(){
