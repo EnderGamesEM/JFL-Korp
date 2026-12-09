@@ -860,6 +860,29 @@ html[data-theme=mono] #view .home-match.result-feature {
   .jfl-result-clubs { gap: 3px; }
   .jfl-result-clubs .entity-logo { width: 19px; height: 19px; }
 }
+
+#view #tbl .jfl-stat-rank {
+  width: 1%;
+  padding-inline: .7rem;
+  text-align: center;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+#view #tbl td.jfl-stat-rank { color: var(--mut); font-weight: 700; }
+#view #tbl :is(th,td):nth-child(2) { text-align: left; }
+
+html[data-theme=mono] #view .jfl-news {
+  background: #181818;
+  border-color: #666;
+}
+html[data-theme=mono] #view .jfl-news-label { background: #161616; }
+html[data-theme=mono] #view .jfl-news-copy { background: #080808; }
+html[data-theme=mono] #view .jfl-news-kicker {
+  background: #fff;
+  color: #080808 !important;
+  -webkit-text-fill-color: #080808 !important;
+}
+html[data-theme=mono] #view .jfl-news-report:focus-visible { outline-color: #fff; }
 </style>
 </head><body>
 <div class="app">
@@ -1428,10 +1451,11 @@ function gamesView(){if(!loaded)return '<div class="empty">'+t("loading")+'</div
  '<div class="row" style="margin-bottom:12px"><div class="seg"><button data-gm="stats" class="'+(gmode==="stats"?"on":"")+'">'+t("vstats")+'</button><button data-gm="time" class="'+(gmode==="time"?"on":"")+'">'+t("vtl")+'</button></div>'+(isAdmin?'<button class="btn ghost" id="mg">'+t("mergeb")+'</button>':'')+'</div>'+matchArchive()}
 /* ---------- stats table ---------- */
 function tableHTML(){var sk=(!isAdmin&&sortKey==="pts")?"g":sortKey;
- var rows=agg(apps(true).filter(e=>!!e.friendly===filter.startsWith("friendly")&&(filter==="all"||filter==="friendly"||filter===e.ty||filter==="friendly-"+e.ty)&&inPeriod(e.d,statsPeriod)&&inSeason(e.d,seasonFilter)&&(!dateRange.from||e.d>=dateRange.from)&&(!dateRange.to||e.d<=dateRange.to)),filter.startsWith("friendly")?false:(filter==="all"||filter),statsPeriod).filter(function(r){return matchesName(r.n)&&(!statPositions.size||[primaryOf(nk(r.n)),...(S.pos[nk(r.n)]?.positions||[])].some(p=>statPositions.has(p)))}).map(r=>wideStats?Object.assign(r,cardRatings(r.n,statsCard)):r).sort(function(x,y){return y[sk]-x[sk]||y.g-x.g||x.n.localeCompare(y.n)});
- if(!rows.length)return '<div class="empty">'+t("noplayers")+'</div>';
+ var rows=agg(apps(true).filter(e=>!!e.friendly===filter.startsWith("friendly")&&(filter==="all"||filter==="friendly"||filter===e.ty||filter==="friendly-"+e.ty)&&inPeriod(e.d,statsPeriod)&&inSeason(e.d,seasonFilter)&&(!dateRange.from||e.d>=dateRange.from)&&(!dateRange.to||e.d<=dateRange.to)),filter.startsWith("friendly")?false:(filter==="all"||filter),statsPeriod).filter(function(r){return !statPositions.size||[primaryOf(nk(r.n)),...(S.pos[nk(r.n)]?.positions||[])].some(p=>statPositions.has(p))}).map(r=>wideStats?Object.assign(r,cardRatings(r.n,statsCard)):r).sort(function(x,y){return y[sk]-x[sk]||y.g-x.g||x.n.localeCompare(y.n)});
+ const ranked=rows.map((row,index)=>({row,rank:index+1})).filter(({row})=>matchesName(row.n));
+ if(!ranked.length)return '<div class="empty">'+t("noplayers")+'</div>';
  var cols=[["ga","ga"],["g","goals"],["a","assists"],["c","csa"],["o","og"],["w","wins"],["m","motm"]];if(!wideStats)cols=cols.filter(c=>["ga","g","a","c"].includes(c[0]));if(wideStats)cols.push(...["ov",...(statsCard==="keeper"?keeperKeys:fieldKeys)].map(k=>[k,k==="ov"?"OVR":k]));if(isAdmin&&!filter.startsWith("friendly"))cols.push(["pts","pts"]);
- return '<table><tr><th>'+t("players")+'</th>'+cols.map(function(c){return '<th data-s="'+c[0]+'">'+t(c[1])+(sk===c[0]?' '+ic("caret",12):'')+'</th>'}).join("")+'</tr>'+rows.map(function(r){return '<tr><td><a href="#view" class="pl" data-pl="'+esc(r.n)+'">'+esc(r.n)+'</a>'+posTag(nk(r.n))+'</td>'+cols.map(function(c){return '<td>'+r[c[0]]+'</td>'}).join("")+'</tr>'}).join("")+'</table>'}
+ return '<table><tr><th class="jfl-stat-rank" scope="col" aria-label="'+phrase("Rank","Rang")+'">#</th><th scope="col">'+t("players")+'</th>'+cols.map(function(c){return '<th data-s="'+c[0]+'">'+t(c[1])+(sk===c[0]?' '+ic("caret",12):'')+'</th>'}).join("")+'</tr>'+ranked.map(function({row:r,rank}){return '<tr><td class="jfl-stat-rank">'+rank+'</td><td><a href="#view" class="pl" data-pl="'+esc(r.n)+'">'+esc(r.n)+'</a>'+posTag(nk(r.n))+'</td>'+cols.map(function(c){return '<td>'+r[c[0]]+'</td>'}).join("")+'</tr>'}).join("")+'</table>'}
 let wideStats=false;
 function leadersView(){return statFilters()+periodControls(statsPeriod,'stats')+(wideStats?roleSwitch('stats',statsCard):'')+'<div class="row" style="margin-bottom:12px"><div class="sbox" style="flex:1;min-width:150px">'+ic("search")+'<input id="sq" placeholder="'+esc(t("searchp"))+'" value="'+esc(q)+'"></div><select id="flt"><optgroup label="'+phrase("Competition","Compétition")+'"><option value="all">'+t("allt")+'</option><option value="scrimmage">'+t("t_scr")+'</option><option value="vs">'+esc(tyl('vs'))+'</option></optgroup><optgroup label="'+phrase("Friendly matches","Matchs amicaux")+'">'+["friendly","friendly-scrimmage","friendly-vs"].map((k,i)=>'<option value="'+k+'">'+[phrase("All friendlies","Tous les amicaux"),tyl("scrimmage"),tyl("vs")][i]+'</option>').join("")+'</optgroup></select><button class="btn ghost" id="stat-cols" aria-expanded="'+wideStats+'">'+(wideStats?phrase("Fewer columns","Moins de colonnes"):phrase("More columns","Plus de colonnes"))+'</button></div><div class="card tbl" id="tbl">'+tableHTML()+'</div><div class="hint">'+(isAdmin?tf("lbhint",PTS)+' ':'')+t("lbsort")+'</div>'}
 /* ---------- players / profiles ---------- */
